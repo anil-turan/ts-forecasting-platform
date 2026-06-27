@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+.env
+outputs/
+*.pkl
+*.pt
+.DS_Store
+mlruns/
