@@ -26,6 +26,19 @@ import pandas as pd
 from src.evaluation.metrics import evaluate_forecast, smape
 
 
+def expanding_fold_cuts(n: int, min_train_size: int, horizon: int, n_folds: int) -> List[int]:
+    """Cut indices for expanding-window folds, shared by walk-forward
+    evaluation and the conformal backtest (src/uncertainty/backtest.py)."""
+    step = max(1, (n - min_train_size - horizon) // n_folds)
+    cuts = []
+    for fold in range(n_folds):
+        cut = min_train_size + fold * step
+        if cut + horizon > n:
+            break
+        cuts.append(cut)
+    return cuts
+
+
 def walk_forward_evaluate(
     series: pd.Series,
     forecast_fn: Callable[[pd.Series, int], np.ndarray],
@@ -50,13 +63,9 @@ def walk_forward_evaluate(
     n = len(series)
     fold_results = []
 
-    step = max(1, (n - min_train_size - horizon) // n_folds)
+    cuts = expanding_fold_cuts(n, min_train_size, horizon, n_folds)
 
-    for fold in range(n_folds):
-        cut = min_train_size + fold * step
-        if cut + horizon > n:
-            break
-
+    for fold, cut in enumerate(cuts):
         train = series.iloc[:cut]
         actual = series.iloc[cut : cut + horizon].values
 
