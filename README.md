@@ -29,6 +29,17 @@ This platform compares classical, ML, and deep learning forecasting approaches o
 
 > **Primary metric: SMAPE** (Symmetric MAPE) — scale-independent and handles near-zero values gracefully.
 
+### Conformal Prediction Intervals (notebook 05)
+
+Every model above only outputs a point forecast. `src/uncertainty/` adds distribution-free prediction intervals — no normality assumption — evaluated through the same walk-forward loop, walked across the Dec 15–Jan 2 holiday demand spike baked into the generator:
+
+| Method | Mean coverage (target 90%) | Mean interval width |
+|---|---|---|
+| Split conformal (Lei et al., 2018) | 88.6% | ±285 |
+| Adaptive Conformal Inference / ACI (Gibbs & Candès, 2021) | 87.6% | ±276 |
+
+Both hit close to the 90% target in aggregate. The finding worth reporting is narrower than "adaptive wins": on the holiday-spike fold both cover 71.4%, but ACI does it with a ~23% narrower interval (±188 vs ±244); on a later fold, ACI overreacts to a run of well-covered folds and undercovers *worse* than static (57.1% vs 71.4%). ACI targets good long-run average coverage under drift, not guaranteed coverage on any single fold — see notebook 05 for the full walkthrough.
+
 ---
 
 ## Project Structure
@@ -47,17 +58,21 @@ timeseries-forecasting-platform/
 │   │   └── nbeats.py              # N-BEATS (PyTorch) — from-scratch implementation
 │   ├── evaluation/
 │   │   └── metrics.py             # MAE, RMSE, MAPE, SMAPE, forecast plots
-│   └── backtesting/
-│       └── walk_forward.py        # Expanding-window walk-forward validation
+│   ├── backtesting/
+│   │   └── walk_forward.py        # Expanding-window walk-forward validation
+│   └── uncertainty/
+│       ├── conformal.py           # Split conformal + Adaptive Conformal Inference (ACI)
+│       └── backtest.py            # Conformal intervals walked forward through the same folds
 ├── notebooks/
 │   ├── 01_eda.ipynb                      # Decomposition, ADF/KPSS, ACF/PACF
 │   ├── 02_classical_ml_models.ipynb      # Baselines → SARIMA → LightGBM
 │   ├── 03_nbeats.ipynb                   # N-BEATS training + residual analysis
-│   └── 04_platform_evaluation.ipynb      # Walk-forward comparison + business summary
+│   ├── 04_platform_evaluation.ipynb      # Walk-forward comparison + business summary
+│   └── 05_conformal_prediction.ipynb     # Static vs. adaptive conformal intervals, holiday spike
 ├── assets/
 │   ├── architecture.png   # Pipeline + walk-forward diagram
 │   └── results.png        # Forecast comparison + model metrics
-└── tests/                 # 16 tests — data, models, backtesting
+└── tests/                 # 24 tests — data, models, backtesting, conformal intervals
 ```
 
 ---
