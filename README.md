@@ -40,6 +40,18 @@ Every model above only outputs a point forecast. `src/uncertainty/` adds distrib
 
 Both hit close to the 90% target in aggregate. The finding worth reporting is narrower than "adaptive wins": on the holiday-spike fold both cover 71.4%, but ACI does it with a ~23% narrower interval (±188 vs ±244); on a later fold, ACI overreacts to a run of well-covered folds and undercovers *worse* than static (57.1% vs 71.4%). ACI targets good long-run average coverage under drift, not guaranteed coverage on any single fold — see notebook 05 for the full walkthrough.
 
+### Forecast-Degradation Monitoring (notebook 06)
+
+A conformal interval can still nominally "cover" a much worse forecast if it's simply wide enough. `src/monitoring/degradation.py` monitors the LightGBM forecaster's error level directly with **CUSUM** (Page, 1954) — a sequential change-detection control chart, run over the same real held-out test period in two scenarios:
+
+| Window | Mean SMAPE | Max CUSUM S+ | Alarm | Detection delay |
+|---|---|---|---|---|
+| Baseline (walk-forward backtest, 210 out-of-sample points) | 11.67% | — | — | — |
+| Control (real held-out data, untouched) | 12.02% | 2.40 (< h=5) | No | — |
+| Shocked (same real data, 50% demand drop injected from day 41) | 40.25% | 230+ | **Yes** | 1 day |
+
+The control window (ordinary forecast noise on real, unaltered data) never approaches the decision threshold; the shocked window (a synthetic demand-shock injected into the same real data, simulating e.g. a store closure) triggers the alarm the day *immediately after* the shift begins. The baseline came exclusively from genuine walk-forward out-of-sample errors on the training period — never from the monitored window itself. See notebook 06 for the full walkthrough.
+
 ---
 
 ## Project Structure
@@ -60,19 +72,22 @@ timeseries-forecasting-platform/
 │   │   └── metrics.py             # MAE, RMSE, MAPE, SMAPE, forecast plots
 │   ├── backtesting/
 │   │   └── walk_forward.py        # Expanding-window walk-forward validation
-│   └── uncertainty/
-│       ├── conformal.py           # Split conformal + Adaptive Conformal Inference (ACI)
-│       └── backtest.py            # Conformal intervals walked forward through the same folds
+│   ├── uncertainty/
+│   │   ├── conformal.py           # Split conformal + Adaptive Conformal Inference (ACI)
+│   │   └── backtest.py            # Conformal intervals walked forward through the same folds
+│   └── monitoring/
+│       └── degradation.py         # CUSUM forecast-degradation detection (Page, 1954)
 ├── notebooks/
 │   ├── 01_eda.ipynb                      # Decomposition, ADF/KPSS, ACF/PACF
 │   ├── 02_classical_ml_models.ipynb      # Baselines → SARIMA → LightGBM
 │   ├── 03_nbeats.ipynb                   # N-BEATS training + residual analysis
 │   ├── 04_platform_evaluation.ipynb      # Walk-forward comparison + business summary
-│   └── 05_conformal_prediction.ipynb     # Static vs. adaptive conformal intervals, holiday spike
+│   ├── 05_conformal_prediction.ipynb     # Static vs. adaptive conformal intervals, holiday spike
+│   └── 06_degradation_monitoring.ipynb   # CUSUM: control vs synthetic demand-shock window
 ├── assets/
 │   ├── architecture.png   # Pipeline + walk-forward diagram
 │   └── results.png        # Forecast comparison + model metrics
-└── tests/                 # 24 tests — data, models, backtesting, conformal intervals
+└── tests/                 # 31 tests — data, models, backtesting, conformal intervals, CUSUM degradation
 ```
 
 ---
@@ -154,8 +169,9 @@ All features are generated with `.shift(1)` before the rolling window to prevent
 ## Tests
 
 ```
-16 passed in 7.6s
-Coverage: generator 100% | features 100% | baseline 100% | nbeats 99% | walk_forward 86%
+31 passed in ~7s
+Coverage: generator 100% | features 100% | baseline 100% | nbeats 99% | walk_forward 88% |
+          conformal 100% | backtest 97% | degradation 100%
 ```
 
 ---
