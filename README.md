@@ -173,14 +173,3 @@ All features are generated with `.shift(1)` before the rolling window to prevent
 Coverage: generator 100% | features 100% | baseline 100% | nbeats 99% | walk_forward 88% |
           conformal 100% | backtest 97% | degradation 100%
 ```
-
----
-
-## Portfolio Context
-
-This is **Project 5** of 9 in a UK job market Data Science portfolio. Demonstrates:
-- Classical time series (ADF/KPSS, ACF/PACF, SARIMA order selection)
-- ML for time series (lag/rolling feature engineering, recursive forecasting)
-- Deep learning (N-BEATS from scratch in PyTorch)
-- Production-grade evaluation (walk-forward validation, SMAPE over MAPE)
-- Universal skill — demand forecasting, capacity planning, financial forecasting
