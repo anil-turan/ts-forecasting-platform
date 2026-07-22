@@ -17,17 +17,28 @@
 
 ## Overview
 
-This platform compares classical, ML, and deep learning forecasting approaches on daily retail sales data. The key differentiator is the **walk-forward validation framework** — instead of a single train/test split, models are evaluated across 8 expanding windows to simulate real deployment over time.
+This platform compares classical, ML, and deep learning forecasting approaches on daily retail sales data. The key differentiator is the **walk-forward validation framework** — instead of a single train/test split, models are evaluated across 8 expanding windows to simulate real deployment over time. That framework is what caught the actual headline finding below: **the model that wins on a single split is not the model that wins under walk-forward validation.**
 
-| Model | Type | SMAPE (90-day) |
+| Model | Type | SMAPE (90-day, single split) |
 |---|---|---|
 | Seasonal Naive | Baseline | 13.4% |
 | Drift | Baseline | 20.8% |
-| SARIMA(1,1,1)(1,1,1,7) | Classical | ~12.8% |
+| SARIMA(1,1,1)(1,1,1,7) | Classical | 13.9% |
 | **LightGBM** | ML | **12.0%** |
-| N-BEATS | Deep Learning | 13.4% |
+| N-BEATS | Deep Learning | 13.1% |
 
 > **Primary metric: SMAPE** (Symmetric MAPE) — scale-independent and handles near-zero values gracefully.
+
+### Walk-forward validation overturns the single-split winner (notebook 04)
+
+LightGBM wins the single 90-day train/test split above, but under 8-fold walk-forward validation — the platform's own headline evaluation method — **Seasonal Naive beats it by a wide margin**:
+
+| Model | Walk-forward SMAPE (8 folds, h=7) |
+|---|---|
+| **Seasonal Naive** | **5.86% ± 1.25%** |
+| LightGBM | 11.57% ± 3.83% |
+
+This is reported honestly rather than smoothed over: LightGBM's lag/rolling features most likely overfit the single 90-day window they were evaluated against, and don't generalise across the 8 expanding folds the way a simple weekly-seasonal baseline does. This is precisely the failure mode walk-forward validation exists to catch — a single split would not have revealed it. See notebook 04 for the full comparison.
 
 ### Conformal Prediction Intervals (notebook 05)
 
@@ -123,7 +134,7 @@ def sn_fn(train, h):
     return SeasonalNaiveForecaster(7).fit(train).predict(h)
 
 result = walk_forward_evaluate(series, sn_fn, horizon=7, n_folds=8)
-# {'SMAPE_mean': 7.8, 'SMAPE_std': 1.2, 'n_folds': 8, ...}
+# {'SMAPE_mean': 5.86, 'SMAPE_std': 1.25, 'n_folds': 8, ...}
 ```
 
 ---
@@ -146,6 +157,8 @@ A single split only tests performance at one point in time. Walk-forward validat
 | Non-linearity | Assumes linear | Handles interactions automatically |
 | Fit time | ~60s (grid search) | ~3s |
 | Interpretability | High (coefficients) | High (SHAP feature importance) |
+
+This table compares the two models on modelling capability, not on validated accuracy — see the walk-forward finding above, where LightGBM's richer feature set did not translate into better out-of-sample generalisation than a plain seasonal baseline on this dataset.
 
 ### Why N-BEATS from Scratch?
 
